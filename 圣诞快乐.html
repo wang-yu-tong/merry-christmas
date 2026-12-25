@@ -119,6 +119,11 @@ const CONFIG = {
   }
 };
 </script>
+<script>
+/* 启动兜底：脚本正常时开启文字淡入（js-anim）；任何脚本错误都会切到 fallback，直接显示文字与 CSS 夜空，避免黑屏 */
+document.documentElement.className += ' js-anim';
+window.addEventListener('error', function () { document.documentElement.classList.add('fallback'); });
+</script>
 
 <style>
   /* ---------- 基础 ---------- */
@@ -134,15 +139,19 @@ const CONFIG = {
     overscroll-behavior: none;
   }
   #app {
-    position: fixed; inset: 0; overflow: hidden; isolation: isolate;
-    background: #05070f;
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; isolation: isolate;
+    /* 纯 CSS 的夜空兜底：即使脚本或画布未能运行，也只会看到完整的夜空渐变 + 文字，不会黑屏 */
+    background-color: #05070f;
+    background-image:
+      radial-gradient(110% 70% at 68% 58%, rgba(70, 82, 160, 0.34) 0%, rgba(10, 15, 36, 0) 62%),
+      linear-gradient(180deg, #04070f 0%, #0a0f24 28%, #0f1634 52%, #161a3d 72%, #1b1333 100%);
   }
   #sky {
-    position: absolute; inset: 0; width: 100%; height: 100%;
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     display: none; pointer-events: none;
   }
   #scene {
-    position: absolute; inset: 0; width: 100%; height: 100%;
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     display: block; touch-action: none; cursor: default;
     -webkit-tap-highlight-color: transparent; outline: none;
   }
@@ -169,7 +178,8 @@ const CONFIG = {
     width: max-content; max-width: 92vw;
   }
 
-  .fade {
+  /* 默认文字直接可见；只有脚本正常启动（html.js-anim）后才做淡入，脚本失败也不会白屏/黑屏 */
+  .js-anim .fade {
     opacity: 0;
     transform: translate3d(0, 12px, 0);
     filter: blur(7px);
@@ -179,7 +189,11 @@ const CONFIG = {
       filter calc(var(--enter-dur, 1400ms) * .85) cubic-bezier(.22, .61, .36, 1);
     will-change: opacity, transform, filter;
   }
-  .fade.show { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+  .js-anim .fade.show { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+  /* 运行出错时的兜底：文字直接显示、隐藏画布，露出 #app 的 CSS 夜空 */
+  .fallback .fade { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+  .fallback .hint, .fallback .ui { opacity: 1 !important; transition: none !important; }
+  .fallback #scene, .fallback #sky { display: none !important; }
 
   .t-title {
     margin: 0;
@@ -194,6 +208,7 @@ const CONFIG = {
   .text-block.center .t-title { padding-left: var(--ls-title, .28em); }
 
   .t-subtitle {
+    margin: 10px 0 0;
     margin: clamp(8px, 1.3vh, 14px) 0 0;
     font-family: var(--f-subtitle);
     font-weight: 400;
@@ -210,13 +225,15 @@ const CONFIG = {
   .t-rule {
     display: flex; align-items: center; justify-content: flex-start;
     gap: 9px;
+    margin: 16px 0 0;
     margin: clamp(14px, 2.2vh, 24px) 0 0;
     height: 9px;
     color: var(--c-orn, #E8C77A);
   }
   .text-block.center .t-rule { justify-content: center; }
   .t-rule i {
-    display: block; height: 1px; width: clamp(40px, 4.6vw, 60px);
+    display: block; height: 1px; width: 48px;
+    width: clamp(40px, 4.6vw, 60px);
     background: linear-gradient(90deg, rgba(232, 199, 122, 0), currentColor);
     opacity: .62;
   }
@@ -228,6 +245,7 @@ const CONFIG = {
   }
 
   .t-blessing {
+    margin: 18px 0 0;
     margin: clamp(15px, 2.4vh, 26px) 0 0;
     font-family: var(--f-blessing);
     font-weight: 400;
@@ -242,6 +260,7 @@ const CONFIG = {
   .text-block.center .t-blessing { padding-left: var(--ls-blessing, .2em); }
 
   .t-meta {
+    margin: 16px 0 0;
     margin: clamp(13px, 2.1vh, 22px) 0 0;
     display: flex; align-items: baseline; justify-content: flex-start;
     flex-wrap: wrap; column-gap: 18px; row-gap: 4px;
@@ -266,7 +285,8 @@ const CONFIG = {
 
   /* ---------- 底部：极简文字式控制 ---------- */
   .hint {
-    position: absolute; left: clamp(16px, 3vw, 36px);
+    position: absolute; left: 24px;
+    left: clamp(16px, 3vw, 36px);
     bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     margin: 0; padding: 0;
     font-family: var(--f-ui);
@@ -276,17 +296,18 @@ const CONFIG = {
     text-shadow: 0 1px 10px rgba(3, 5, 14, .92);
     white-space: nowrap;
     pointer-events: none; z-index: 3;
-    opacity: 0; transition: opacity 1.6s ease;
   }
+  .js-anim .hint { opacity: 0; transition: opacity 1.6s ease; }
   .hint.show { opacity: 1; }
   .hint.show.dim { opacity: .6; }
 
   .ui {
-    position: absolute; right: clamp(16px, 3vw, 36px);
+    position: absolute; right: 24px;
+    right: clamp(16px, 3vw, 36px);
     bottom: calc(15px + env(safe-area-inset-bottom, 0px));
     display: flex; gap: 22px; z-index: 4;
-    opacity: 0; transition: opacity 1.4s ease;
   }
+  .js-anim .ui { opacity: 0; transition: opacity 1.4s ease; }
   .ui.show { opacity: 1; }
   .ui button {
     -webkit-appearance: none; appearance: none;
@@ -342,9 +363,11 @@ const CONFIG = {
 
   /* ---------- 无脚本提示 ---------- */
   .noscript {
-    position: fixed; inset: 0; z-index: 99; margin: 0;
-    display: grid; place-items: center; padding: 24px; text-align: center;
-    background: #070b1c; color: #F1E9D8; font-size: 16px; line-height: 1.9;
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99; margin: 0;
+    display: block; padding: 30vh 26px 24px; text-align: center;
+    background-color: #0a0f24;
+    background-image: linear-gradient(180deg, #04070f 0%, #0a0f24 30%, #0f1634 55%, #1b1333 100%);
+    color: #F1E9D8; font-size: 15px; line-height: 2.1; letter-spacing: .04em;
   }
 </style>
 </head>
@@ -372,7 +395,7 @@ const CONFIG = {
     <button id="btnPause" type="button" aria-pressed="false"></button>
   </div>
 </div>
-<noscript><p class="noscript">请启用 JavaScript 后刷新页面，就能看到这棵冬夜里的圣诞树。</p></noscript>
+<noscript><p class="noscript">请点右上角「…」，选择「用其他应用打开 / 在浏览器中打开」，<br>用 Safari、Chrome 或手机自带浏览器查看这棵圣诞树。</p></noscript>
 
 <script>
 (function () {
@@ -766,7 +789,7 @@ const CONFIG = {
       const t = p - k;
       const a = rgbOf(stops[k]), b = rgbOf(stops[k + 1]);
       const r = Math.round(lerp(a[0], b[0], t)), g = Math.round(lerp(a[1], b[1], t)), bl = Math.round(lerp(a[2], b[2], t));
-      const hex = '#' + [clamp(r, 0, 255), clamp(g, 0, 255), clamp(bl, 0, 255)].map(function (v) { return v.toString(16).padStart(2, '0'); }).join('');
+      const hex = '#' + [clamp(r, 0, 255), clamp(g, 0, 255), clamp(bl, 0, 255)].map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
       lightSprites.push({
         hex: hex,
         glow: glowSprite(hex),
@@ -1168,66 +1191,69 @@ void main(){
     skyTried = true;
     skyReady = false;
     if (!skyCanvas || skyPref === '2d') return;
-    let g = null;
     try {
+      let g = null;
       const attrs = { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: skyPref !== 'webgl' };
       g = skyCanvas.getContext('webgl', attrs) || skyCanvas.getContext('experimental-webgl', attrs);
-    } catch (e) { g = null; }
-    if (!g) return;
-    // 纯软件渲染（没有硬件加速）时不用 WebGL，直接走更省资源的 2D 背景
-    if (skyPref !== 'webgl') {
-      try {
+      if (!g) return;
+      // 纯软件渲染（没有硬件加速）时不用 WebGL，直接走更省资源的 2D 背景
+      if (skyPref !== 'webgl') {
         const dbg = g.getExtension('WEBGL_debug_renderer_info');
         const rn = dbg ? String(g.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
         if (/swiftshader|software|llvmpipe|basic render|softpipe|mesa offscreen/i.test(rn)) return;
-      } catch (e2) { /* 忽略 */ }
-    }
-    function compile(type, src) {
-      const s = g.createShader(type);
-      g.shaderSource(s, src);
-      g.compileShader(s);
-      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) {
-        if (skyDebug) console.log('[sky] shader: ' + g.getShaderInfoLog(s));
-        return null;
       }
-      return s;
+      function compile(type, src) {
+        const sh = g.createShader(type);
+        if (!sh) return null;
+        g.shaderSource(sh, src);
+        g.compileShader(sh);
+        if (!g.getShaderParameter(sh, g.COMPILE_STATUS)) {
+          if (skyDebug && window.console) console.log('[sky] shader: ' + g.getShaderInfoLog(sh));
+          return null;
+        }
+        return sh;
+      }
+      const vs = compile(g.VERTEX_SHADER, SKY_VS);
+      const fs = compile(g.FRAGMENT_SHADER, SKY_FS);
+      if (!vs || !fs) return;
+      const prog = g.createProgram();
+      if (!prog) return;
+      g.attachShader(prog, vs);
+      g.attachShader(prog, fs);
+      g.bindAttribLocation(prog, 0, 'aPos');
+      g.linkProgram(prog);
+      if (!g.getProgramParameter(prog, g.LINK_STATUS)) {
+        if (skyDebug && window.console) console.log('[sky] link: ' + g.getProgramInfoLog(prog));
+        return;
+      }
+      const names = ['uRes', 'uTime', 'uPar', 'uSky0', 'uSky1', 'uSky2', 'uSky3', 'uSky4', 'uAurA', 'uAurB', 'uAurC', 'uGold', 'uCool', 'uFog', 'uHorizon', 'uAurAmt', 'uTree', 'uMFarT', 'uMFarB', 'uMNearT', 'uMNearB'];
+      skyLoc = {};
+      for (const n of names) skyLoc[n] = g.getUniformLocation(prog, n);
+      const buf = g.createBuffer();
+      g.bindBuffer(g.ARRAY_BUFFER, buf);
+      g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
+      g.enableVertexAttribArray(0);
+      g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+      g.useProgram(prog);
+      g.disable(g.DEPTH_TEST);
+      gl = g;
+      skyProgram = prog;
+      skyReady = true;
+      if (skyDebug && window.console) console.log('[sky] WebGL sky enabled');
+      skyCanvas.addEventListener('webglcontextlost', function (ev) {
+        ev.preventDefault();
+        skyReady = false;
+        if (layout) rebuildAll();
+      }, false);
+      skyCanvas.addEventListener('webglcontextrestored', function () {
+        skyTried = false; skyProgram = null; skyLoc = {};
+        initSky();
+        if (layout) rebuildAll();
+      }, false);
+    } catch (e) {
+      gl = null; skyProgram = null; skyReady = false;
+      if (skyDebug && window.console) console.log('[sky] init failed: ' + (e && e.message));
     }
-    const vs = compile(g.VERTEX_SHADER, SKY_VS);
-    const fs = compile(g.FRAGMENT_SHADER, SKY_FS);
-    if (!vs || !fs) return;
-    const prog = g.createProgram();
-    g.attachShader(prog, vs);
-    g.attachShader(prog, fs);
-    g.bindAttribLocation(prog, 0, 'aPos');
-    g.linkProgram(prog);
-    if (!g.getProgramParameter(prog, g.LINK_STATUS)) {
-      if (skyDebug) console.log('[sky] link: ' + g.getProgramInfoLog(prog));
-      return;
-    }
-    const names = ['uRes', 'uTime', 'uPar', 'uSky0', 'uSky1', 'uSky2', 'uSky3', 'uSky4', 'uAurA', 'uAurB', 'uAurC', 'uGold', 'uCool', 'uFog', 'uHorizon', 'uAurAmt', 'uTree', 'uMFarT', 'uMFarB', 'uMNearT', 'uMNearB'];
-    skyLoc = {};
-    for (const n of names) skyLoc[n] = g.getUniformLocation(prog, n);
-    const buf = g.createBuffer();
-    g.bindBuffer(g.ARRAY_BUFFER, buf);
-    g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
-    g.enableVertexAttribArray(0);
-    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    g.useProgram(prog);
-    g.disable(g.DEPTH_TEST);
-    gl = g;
-    skyProgram = prog;
-    skyReady = true;
-    if (skyDebug) console.log('[sky] WebGL sky enabled');
-    skyCanvas.addEventListener('webglcontextlost', function (ev) {
-      ev.preventDefault();
-      skyReady = false;
-      if (layout) rebuildAll();
-    }, false);
-    skyCanvas.addEventListener('webglcontextrestored', function () {
-      skyTried = false; skyProgram = null; skyLoc = {};
-      initSky();
-      if (layout) rebuildAll();
-    }, false);
   }
 
   function setSkySize() {
@@ -3520,8 +3546,11 @@ void main(){
   }
 
   function rebuildAll() {
-    setupCanvas();
+    // 先按当前窗口尺寸排版文字（纯 DOM 测量），再初始化画布：即使画布失败，兜底界面的字号与位置也是对的
+    W = Math.max(1, window.innerWidth || doc.documentElement.clientWidth || 1);
+    H = Math.max(1, window.innerHeight || doc.documentElement.clientHeight || 1);
     measureAndLayout();
+    setupCanvas();
     snowFlakeSpr = softDot('#F2F6FF');
     snowBokehSpr = bokehDot('#E6EEFF');
     vigGrad = makeVignette();
@@ -3586,32 +3615,67 @@ void main(){
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', onResize, { passive: true });
 
-    window.addEventListener('pointermove', function (e) {
-      if (e.pointerType === 'touch') return;
-      par.tx = (e.clientX / W) * 2 - 1;
-      par.ty = (e.clientY / H) * 2 - 1;
-      par.lastMove = performance.now();
-      hoverGift = giftHitTest(e.clientX, e.clientY);
-      if (canvas.classList) canvas.classList.toggle('pointing', hoverGift >= 0);
-    }, { passive: true });
-    canvas.addEventListener('pointerleave', function () {
-      hoverGift = -1;
-      if (canvas.classList) canvas.classList.remove('pointing');
-    });
-
-    canvas.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-    });
-
-    window.addEventListener('pointerup', function (e) {
-      if (!down || e.pointerId !== down.id) return;
-      const dx = e.clientX - down.x, dy = e.clientY - down.y;
-      const dt = performance.now() - down.t;
-      down = null;
-      if (Math.hypot(dx, dy) < 14 && dt < 500) handleTap(e.clientX, e.clientY);
-    });
-    window.addEventListener('pointercancel', function () { down = null; });
+    if (window.PointerEvent) {
+      window.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'touch') return;
+        par.tx = (e.clientX / W) * 2 - 1;
+        par.ty = (e.clientY / H) * 2 - 1;
+        par.lastMove = performance.now();
+        hoverGift = giftHitTest(e.clientX, e.clientY);
+        if (canvas.classList) canvas.classList.toggle('pointing', hoverGift >= 0);
+      }, { passive: true });
+      canvas.addEventListener('pointerleave', function () {
+        hoverGift = -1;
+        if (canvas.classList) canvas.classList.remove('pointing');
+      });
+      canvas.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+      });
+      window.addEventListener('pointerup', function (e) {
+        if (!down || e.pointerId !== down.id) return;
+        const dx = e.clientX - down.x, dy = e.clientY - down.y;
+        const dt = performance.now() - down.t;
+        down = null;
+        if (Math.sqrt(dx * dx + dy * dy) < 14 && dt < 500) handleTap(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointercancel', function () { down = null; });
+    } else {
+      // 很旧的手机浏览器没有 Pointer Events：退回鼠标 / 触摸事件
+      window.addEventListener('mousemove', function (e) {
+        par.tx = (e.clientX / W) * 2 - 1;
+        par.ty = (e.clientY / H) * 2 - 1;
+        par.lastMove = performance.now();
+        hoverGift = giftHitTest(e.clientX, e.clientY);
+      }, false);
+      window.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        down = { x: e.clientX, y: e.clientY, t: performance.now() };
+      });
+      window.addEventListener('mouseup', function (e) {
+        if (!down) return;
+        const dx = e.clientX - down.x, dy = e.clientY - down.y;
+        const dt = performance.now() - down.t;
+        down = null;
+        if (Math.sqrt(dx * dx + dy * dy) < 14 && dt < 500) handleTap(e.clientX, e.clientY);
+      });
+      window.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches.length === 1) {
+          const t = e.touches[0];
+          down = { x: t.clientX, y: t.clientY, t: performance.now() };
+        } else down = null;
+      }, { passive: true });
+      window.addEventListener('touchend', function (e) {
+        if (!down) return;
+        const t = e.changedTouches && e.changedTouches[0];
+        const d = down;
+        down = null;
+        if (!t) return;
+        const dx = t.clientX - d.x, dy = t.clientY - d.y;
+        const dt = performance.now() - d.t;
+        if (Math.sqrt(dx * dx + dy * dy) < 16 && dt < 600) handleTap(t.clientX, t.clientY);
+      }, { passive: true });
+    }
 
     btnPalette.addEventListener('click', function () { cycleTheme(); });
     btnPause.addEventListener('click', function () { togglePause(); });
@@ -3675,39 +3739,45 @@ void main(){
      18. 主循环
      ============================================================ */
   function frame(now) {
-    requestAnimationFrame(frame);
     if (!state.last) state.last = now;
     const dtMs = now - state.last;
     state.last = now;
     const dt = Math.min(0.05, (dtMs > 250 ? 16.7 : dtMs) / 1000);
-
-    if (!state.paused) {
-      update(dt);
-      draw();
-      state.dirty = false;
-      // 三级自适应画质：连续约 1.5 秒低于 ~32fps 时自动降一级
-      //   2 完整（WebGL 天空 + 泛光 + 雾团）→ 1 均衡（2D 夜空、无泛光/雾团）→ 0 精简（再降分辨率与粒子）
-      if (!perfLocked && perfLevel > 0 && now - state.start > 5600 && !doc.hidden && dtMs < 200) {
-        ema += (dtMs - ema) * 0.04;
-        if (ema > 31) {
-          if (!slowSince) slowSince = now;
-          else if (now - slowSince > 1500) {
+    try {
+      if (!state.paused) {
+        update(dt);
+        draw();
+        state.dirty = false;
+        // 三级自适应画质：连续约 1.5 秒低于 ~32fps 时自动降一级
+        //   2 完整 → 1 均衡（2D 夜空、无泛光/雾团）→ 0 精简（再降分辨率与粒子）
+        if (!perfLocked && perfLevel > 0 && now - state.start > 5600 && !doc.hidden && dtMs < 200) {
+          ema += (dtMs - ema) * 0.04;
+          if (ema > 31) {
+            if (!slowSince) slowSince = now;
+            else if (now - slowSince > 1500) {
+              slowSince = 0;
+              ema = 24;
+              perfLevel -= 1;
+              lowPower = perfLevel <= 0;
+              syncSky();
+              if (perfLevel <= 0) rebuildAll();
+              else { buildParticles(); state.dirty = true; }
+            }
+          } else {
             slowSince = 0;
-            ema = 24;
-            perfLevel -= 1;
-            lowPower = perfLevel <= 0;
-            syncSky();
-            if (perfLevel <= 0) rebuildAll();
-            else { buildParticles(); state.dirty = true; }
           }
-        } else {
-          slowSince = 0;
         }
+      } else if (state.dirty) {
+        draw();
+        state.dirty = false;
       }
-    } else if (state.dirty) {
-      draw();
-      state.dirty = false;
+    } catch (e) {
+      // 渲染出错：停止循环，切到静态兜底（CSS 夜空 + 直接显示的文字），绝不停在黑屏
+      root.classList.add('fallback');
+      if (window.console && console.warn) console.warn('[xmas] render: ' + (e && e.message));
+      return;
     }
+    requestAnimationFrame(frame);
   }
 
   /* ============================================================
@@ -3727,18 +3797,34 @@ void main(){
       else if (sq === 'webgl' || sq === 'gl') skyPref = 'webgl';
       skyDebug = qs.get('debug') === '1';
     } catch (err) { /* 忽略极旧环境 */ }
-    initSky();
-    lowPower = perfLevel <= 0;
-    readReduced();
-    applyTextConfig();
-    updatePauseBtn();
-    const startTheme = clamp(Math.round(num(CONFIG.defaultTheme, 0)), 0, THEMES.length - 1);
-    setTheme(startTheme);
-    bindEvents();
-    state.start = performance.now();
-    state.last = 0;
-    rebuildAll();
-    runEnter();
+    // 手机 / 触屏设备 / 小屏默认使用 2D 预渲染夜空（更稳、更省电）；桌面端才尝试 WebGL 天空
+    if (!skyPref) {
+      const small = Math.min(window.innerWidth || 999, window.innerHeight || 999) < 680;
+      if (coarse || small) skyPref = '2d';
+    }
+    try {
+      initSky();
+      lowPower = perfLevel <= 0;
+      readReduced();
+      applyTextConfig();
+      updatePauseBtn();
+      const startTheme = clamp(Math.round(num(CONFIG.defaultTheme, 0)), 0, THEMES.length - 1);
+      setTheme(startTheme);
+      bindEvents();
+      state.start = performance.now();
+      state.last = 0;
+    } catch (e) {
+      if (window.console && console.warn) console.warn('[xmas] init: ' + (e && e.message));
+    }
+    // 文字独立于画布：先启动逐行淡入，即使画布初始化失败，文字与 CSS 夜空也照常出现
+    try { runEnter(); } catch (e1) { root.classList.add('fallback'); }
+    try {
+      rebuildAll();
+    } catch (e2) {
+      root.classList.add('fallback');
+      if (window.console && console.warn) console.warn('[xmas] build: ' + (e2 && e2.message));
+      return;
+    }
     requestAnimationFrame(frame);
   }
 
